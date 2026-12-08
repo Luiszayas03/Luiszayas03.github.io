@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#263c36"><title>Completed Goals</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#17251f;font:15px/1.5 Inter,system-ui,sans-serif;background:linear-gradient(180deg,rgba(255,237,216,.35),rgba(20,42,35,.35)),url("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2400&q=88") center/cover fixed no-repeat}
+.wrap{max-width:1200px;margin:auto;padding:40px 24px}.top{display:flex;justify-content:space-between;align-items:center;gap:15px}.kicker{font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:#234b3b;font-weight:800}h1{font:clamp(40px,6vw,68px)/1.05 Georgia,serif;margin:8px 0;color:#18271f}.sub{color:#30463a;font-family:Georgia,serif;font-style:italic;font-size:20px;margin:0 0 28px}
+a{color:#fff;text-decoration:none;border:1px solid #fff;border-radius:99px;padding:10px 15px;background:#1d302a44;backdrop-filter:blur(10px)}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}.group{background:rgba(255,250,241,.86);border:1px solid #ffffffb8;border-radius:20px;overflow:hidden;box-shadow:0 10px 30px #14251f30;backdrop-filter:blur(12px)}.group h2{font:24px Georgia,serif;margin:0;padding:16px 17px 8px}.photos{columns:2;column-gap:8px;padding:0 12px 14px}.photos img{width:100%;height:auto;display:block;margin:0 0 8px;border-radius:10px}.empty{background:#fffaf1d9;padding:28px;border-radius:18px}.footer{text-align:center;color:white;font:italic 17px Georgia,serif;padding:35px 10px;text-shadow:0 2px 9px #0005}
+@media(max-width:560px){.wrap{padding:27px 15px}.groups{grid-template-columns:1fr}.top{align-items:flex-start}}
+</style></head><body><main class="wrap">
+<div class="top"><div><div class="kicker">The moments that made it real</div><h1>Goals achieved.</h1><p class="sub">Proof that dreams become memories.</p></div><a href="/">← Vision board</a></div>
+<div id="gallery" class="groups"><div class="empty">Loading your memories…</div></div>
+<div class="footer">Take a moment to celebrate how far you’ve come.</div>
+</main>
+<script>
+const API_BASE='https://dry-block-ab6e.luisandreagan.workers.dev';
+const host=document.getElementById('gallery');
+async function load(){
+ try{
+  const r=await fetch(`${API_BASE}/api/board`);if(!r.ok)throw new Error();const items=await r.json();
+  const done=items.filter(x=>x.completed&&(x.completionPhotos||[]).length);
+  host.innerHTML='';
+  if(!done.length){host.innerHTML='<div class="empty">Your completed-goal photos will appear here once you upload them from the Admin page.</div>';return;}
+  done.forEach(goal=>{
+   const section=document.createElement('section');section.className='group';
+   const title=document.createElement('h2');title.textContent=goal.title;section.append(title);
+   const photos=document.createElement('div');photos.className='photos';
+   goal.completionPhotos.forEach(p=>{const img=document.createElement('img');img.src=p.url;img.alt=goal.title+' completed';img.loading='lazy';photos.append(img);});
+   section.append(photos);host.append(section);
+  });
+ }catch(e){host.innerHTML='<div class="empty">Could not connect to the vision board. Check the Cloudflare Worker deployment.</div>';}
+}
+load();
+</script></body></html>
