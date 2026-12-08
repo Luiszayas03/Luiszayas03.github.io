@@ -22,23 +22,36 @@ button{border:0;border-radius:9px;padding:11px 16px;background:var(--green);colo
 <section class="panel" id="loginPanel"><h2>Admin sign in</h2><label for="password">Password</label><input id="password" type="password" placeholder="Enter admin password" autocomplete="current-password"><div class="row" style="margin-top:14px"><button id="loginBtn">Sign in</button></div><div id="loginMsg" class="message"></div></section>
 <div id="app" class="hidden">
 <section class="panel"><h2>Upload a new goal</h2>
-<form id="uploadForm"><label for="photo">Picture</label><input id="photo" type="file" accept="image/*" required>
+<form id="uploadForm"><label for="photo">Picture</label><input id="photo" type="file" accept="image/*,.heic,.heif,image/heic,image/heif" required>
+<p class="muted">HEIC and HEIF photos are automatically converted to JPEG before upload.</p>
 <div class="row"><div><label for="title">Goal title</label><input id="title" maxlength="80" placeholder="e.g. Visit Japan" required></div><div><label for="description">Short description (optional)</label><input id="description" maxlength="180" placeholder="A little detail about this goal"></div></div>
 <div style="margin-top:16px"><button id="uploadBtn">Upload to vision board</button></div><div id="uploadMsg" class="message"></div></form></section>
 <section class="panel"><h2>Completion photos</h2><p class="muted">After marking a goal complete, upload photos that show the real-life result. These photos will appear in your public Completed Goals gallery.</p>
 <form id="completionForm">
 <label for="completedGoal">Completed goal</label><select id="completedGoal" required style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px 12px;font:inherit;background:#fff;color:var(--ink)"><option value="">Choose a completed goal</option></select>
-<label for="completionFiles">Completion pictures</label><input id="completionFiles" type="file" accept="image/*" multiple required>
+<label for="completionFiles">Completion pictures</label><input id="completionFiles" type="file" accept="image/*,.heic,.heif,image/heic,image/heif" multiple required>
+<p class="muted">HEIC and HEIF photos are automatically converted to JPEG before upload.</p>
 <div style="margin-top:16px"><button id="completionUploadBtn">Upload completion photos</button></div><div id="completionMsg" class="message"></div>
 </form>
 <div id="completionExisting" class="items" style="margin-top:18px"></div></section>
 <section class="panel"><div class="row"><div><h2 style="margin:0">Your board</h2><div class="muted" id="summary"></div></div><button class="secondary" id="refreshBtn">Refresh</button></div><div class="items" id="items" style="margin-top:18px"></div></section>
 </div></div>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script>
 const API_BASE='https://dry-block-ab6e.luisandreagan.workers.dev';
 let token=sessionStorage.getItem('visionAdminToken')||'';
 const $=s=>document.querySelector(s);
 function authHeaders(extra={}){return {...extra,'Authorization':'Bearer '+token};}
+async function prepareUploadImage(file){
+  const name=file.name.toLowerCase();
+  const isHeic=/\.(heic|heif)$/.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes((file.type||'').toLowerCase());
+  if(!isHeic)return file;
+  if(typeof heic2any!=='function')throw new Error('HEIC converter could not load. Check your internet connection and refresh the page.');
+  const converted=await heic2any({blob:file,toType:'image/jpeg',quality:0.9});
+  const blob=Array.isArray(converted)?converted[0]:converted;
+  const safeName=file.name.replace(/\.(heic|heif)$/i,'')+'.jpg';
+  return new File([blob],safeName,{type:'image/jpeg',lastModified:Date.now()});
+}
 async function api(path,options={}){return fetch(`${API_BASE}${path}`,{...options,headers:{...authHeaders(),...(options.headers||{})}});}
 function showApp(){ $('#loginPanel').classList.add('hidden');$('#app').classList.remove('hidden');loadItems(); }
 async function login(){
@@ -93,9 +106,10 @@ function renderCompletionPhotos(items){
 $('#completionForm').addEventListener('submit',async e=>{
  e.preventDefault();const goalId=$('#completedGoal').value,files=[...$('#completionFiles').files];
  if(!goalId||!files.length)return;
- $('#completionUploadBtn').disabled=true;$('#completionMsg').textContent='Uploading photos…';
+ $('#completionUploadBtn').disabled=true;$('#completionMsg').textContent='Preparing and uploading photos…';
  try{
-   for(const file of files){
+   for(const originalFile of files){
+     const file=await prepareUploadImage(originalFile);
      const fd=new FormData();fd.append('goalId',goalId);fd.append('file',file);
      const r=await api('/api/completion-upload',{method:'POST',body:fd});
      if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'Photo upload failed');}
@@ -106,7 +120,7 @@ $('#completionForm').addEventListener('submit',async e=>{
 });
 $('#uploadForm').addEventListener('submit',async e=>{
  e.preventDefault();const file=$('#photo').files[0];if(!file)return;
- const fd=new FormData();fd.append('file',file);fd.append('title',$('#title').value);fd.append('description',$('#description').value);
+ const fd=new FormData();fd.append('file',await prepareUploadImage(file));fd.append('title',$('#title').value);fd.append('description',$('#description').value);
  $('#uploadBtn').disabled=true;$('#uploadMsg').textContent='Uploading…';
  try{const r=await api('/api/upload',{method:'POST',body:fd});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'Upload failed');}
  $('#uploadForm').reset();$('#uploadMsg').textContent='Picture uploaded.';loadItems();
